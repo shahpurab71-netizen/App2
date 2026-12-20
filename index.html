@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProCalc — Scientific, Matrix & Graphing Calculator</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --surface: #334155;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --op: #475569;
+      --eq: #10b981;
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); display: flex; justify-content: center; padding: 12px; }
+    .app { width: 100%; max-width: 480px; background: var(--panel); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    
+    /* Tabs */
+    .tabs { display: flex; background: #0b1120; border-bottom: 1px solid #334155; }
+    .tab { flex: 1; padding: 12px 6px; text-align: center; font-size: 0.85rem; font-weight: 600; color: var(--muted); cursor: pointer; border: none; background: transparent; }
+    .tab.active { color: var(--text); background: var(--panel); border-bottom: 2px solid var(--accent); }
+    .view { display: none; padding: 14px; }
+    .view.active { display: block; }
+
+    /* Display */
+    .display { background: #0b1120; padding: 14px; border-radius: 12px; margin-bottom: 12px; text-align: right; border: 1px solid #334155; }
+    .status-bar { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); margin-bottom: 6px; }
+    .mode-pill { background: var(--surface); color: var(--text); padding: 2px 8px; border-radius: 6px; cursor: pointer; font-weight: 700; }
+    .expr { font-size: 0.95rem; color: var(--muted); min-height: 20px; word-break: break-all; }
+    .result { font-size: 1.9rem; font-weight: 700; margin-top: 4px; word-break: break-all; }
+
+    /* Keypad */
+    .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+    button.key { padding: 13px 4px; border: none; border-radius: 9px; font-size: 0.95rem; font-weight: 600; color: var(--text); background: var(--surface); cursor: pointer; touch-action: manipulation; }
+    button.key:active { transform: scale(0.96); }
+    button.fn { background: #263345; font-size: 0.82rem; color: #cbd5e1; }
+    button.op { background: var(--op); color: #93c5fd; }
+    button.del { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    button.eq { background: var(--eq); color: #064e3b; font-weight: 800; }
+
+    /* Inputs & Sections */
+    input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #0b1120; color: var(--text); font-size: 0.95rem; margin-bottom: 10px; }
+    .btn-primary { width: 100%; padding: 11px; background: var(--accent); color: white; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; margin-bottom: 10px; }
+    .output-box { background: #0b1120; padding: 12px; border-radius: 8px; border: 1px solid #334155; font-family: monospace; font-size: 0.9rem; white-space: pre-wrap; min-height: 54px; }
+    .row { display: flex; gap: 8px; }
+    canvas { width: 100%; height: 260px; background: #0b1120; border-radius: 10px; border: 1px solid #334155; display: block; margin-bottom: 10px; }
+    .hist-item { padding: 8px; border-bottom: 1px solid #334155; cursor: pointer; font-size: 0.85rem; }
+    .hist-item:hover { background: #263345; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('calc', this)">Scientific</button>
+    <button class="tab" onclick="switchTab('graph', this)">Graph</button>
+    <button class="tab" onclick="switchTab('matrix', this)">Matrix</button>
+    <button class="tab" onclick="switchTab('solver', this)">Solver</button>
+    <button class="tab" onclick="switchTab('hist', this)">History</button>
+  </div>
+
+  <!-- SCIENTIFIC CALCULATOR -->
+  <div id="calc" class="view active">
+    <div class="display">
+      <div class="status-bar">
+        <span class="mode-pill" id="angleBtn" onclick="toggleAngle()">DEG</span>
+        <span id="memIndicator">M: 0</span>
+      </div>
+      <div class="expr" id="expr"></div>
+      <div class="result" id="result">0</div>
+    </div>
+
+    <div class="grid">
+      <button class="key fn" onclick="memOp('MC')">MC</button>
+      <button class="key fn" onclick="memOp('MR')">MR</button>
+      <button class="key fn" onclick="memOp('M+')">M+</button>
+      <button class="key fn" onclick="memOp('M-')">M-</button>
+      <button class="key del" onclick="clearAll()">AC</button>
+
+      <button class="key fn" onclick="ins('sin(')">sin</button>
+      <button class="key fn" onclick="ins('cos(')">cos</button>
+      <button class="key fn" onclick="ins('tan(')">tan</button>
+      <button class="key fn" onclick="ins('log(')">log</button>
+      <button class="key fn" onclick="ins('ln(')">ln</button>
+
+      <button class="key fn" onclick="ins('asin(')">sin⁻¹</button>
+      <button class="key fn" onclick="ins('acos(')">cos⁻¹</button>
+      <button class="key fn" onclick="ins('atan(')">tan⁻¹</button>
+      <button class="key fn" onclick="ins('sqrt(')">√</button>
+      <button class="key fn" onclick="ins('^')">xʸ</button>
+
+      <button class="key fn" onclick="ins('(')">(</button>
+      <button class="key fn" onclick="ins(')')">)</button>
+      <button class="key fn" onclick="ins('!')">n!</button>
+      <button class="key fn" onclick="ins('pi')">π</button>
+      <button class="key fn" onclick="ins('e')">e</button>
+
+      <button class="key" onclick="ins('7')">7</button>
+      <button class="key" onclick="ins('8')">8</button>
+      <button class="key" onclick="ins('9')">9</button>
+      <button class="key del" onclick="backspace()">DEL</button>
+      <button class="key op" onclick="ins('/')">÷</button>
+
+      <button class="key" onclick="ins('4')">4</button>
+      <button class="key" onclick="ins('5')">5</button>
+      <button class="key" onclick="ins('6')">6</button>
+      <button class="key fn" onclick="ins('ANS')">ANS</button>
+      <button class="key op" onclick="ins('*')">×</button>
+
+      <button class="key" onclick="ins('1')">1</button>
+      <button class="key" onclick="ins('2')">2</button>
+      <button class="key" onclick="ins('3')">3</button>
+      <button class="key fn" onclick="ins('%')">%</button>
+      <button class="key op" onclick="ins('-')">−</button>
+
+      <button class="key" onclick="ins('0')">0</button>
+      <button class="key" onclick="ins('.')">.</button>
+      <button class="key fn" onclick="ins('*10^')">EXP</button>
+      <button class="key eq" onclick="calculate()">=</button>
+      <button class="key op" onclick="ins('+')">+</button>
+    </div>
+  </div>
+
+  <!-- GRAPHING CALCULATOR -->
+  <div id="graph" class="view">
+    <input type="text" id="graphFn" value="sin(x) * x" placeholder="Enter f(x), e.g., x^2 - 4 or sin(x)" />
+    <div class="row">
+      <button class="btn-primary" onclick="drawGraph()">Plot Graph</button>
+      <button class="btn-primary" style="background:#334155;" onclick="zoomGraph(0.7)">Zoom +</button>
+      <button class="btn-primary" style="background:#334155;" onclick="zoomGraph(1.4)">Zoom −</button>
+    </div>
+    <canvas id="plotCanvas" width="440" height="260"></canvas>
+    <div style="font-size:0.8rem; color:var(--muted);">Supports: x, +, -, *, /, ^, sin(x), cos(x), tan(x), sqrt(x), log(x), ln(x), abs(x), pi, e</div>
+  </div>
+
+  <!-- MATRIX CALCULATOR -->
+  <div id="matrix" class="view">
+    <select id="matSize" onchange="buildMatrixInputs()">
+      <option value="2">2 × 2 Matrix</option>
+      <option value="3">3 × 3 Matrix</option>
+    </select>
+    <div class="row">
+      <div style="flex:1;"><small>Matrix A</small><div id="matA"></div></div>
+      <div style="flex:1;"><small>Matrix B</small><div id="matB"></div></div>
+    </div>
+    <div class="row">
+      <button class="btn-primary" onclick="calcMatrix('detA')">Det(A)</button>
+      <button class="btn-primary" onclick="calcMatrix('invA')">Inv(A)</button>
+      <button class="btn-primary" onclick="calcMatrix('mul')">A × B</button>
+      <button class="btn-primary" onclick="calcMatrix('add')">A + B</button>
+    </div>
+    <div class="output-box" id="matOut">Result will appear here...</div>
+  </div>
+
+  <!-- EQUATION SOLVER -->
+  <div id="solver" class="view">
+    <h4 style="margin:0 0 8px;">Quadratic Equation: ax² + bx + c = 0</h4>
+    <div class="row">
+      <input type="number" id="qa" placeholder="a" value="1" />
+      <input type="number" id="qb" placeholder="b" value="-5" />
+      <input type="number" id="qc" placeholder="c" value="6" />
+    </div>
+    <button class="btn-primary" onclick="solveQuadratic()">Solve Roots</button>
+    <div class="output-box" id="quadOut">Roots: x₁ = 3, x₂ = 2</div>
+  </div>
+
+  <!-- HISTORY -->
+  <div id="hist" class="view">
+    <button class="btn-primary" style="background:var(--danger);" onclick="clearHistory()">Clear History</button>
+    <div id="histList" style="max-height:340px; overflow-y:auto;"></div>
+  </div>
+</div>
+
+<script>
+  let currentExpr = '';
+  let lastAns = 0;
+  let memory = 0;
+  let isDeg = true;
+  let graphRange = 10;
+  let history = JSON.parse(localStorage.getItem('procalc_hist') || '[]');
+
+  function switchTab(id, el) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    el.classList.add('active');
+    if (id === 'graph') drawGraph();
+    if (id === 'hist') renderHistory();
+  }
+
+  function toggleAngle() {
+    isDeg = !isDeg;
+    document.getElementById('angleBtn').textContent = isDeg ? 'DEG' : 'RAD';
+  }
+
+  function ins(val) {
+    currentExpr += val;
+    document.getElementById('expr').textContent = currentExpr;
+  }
+
+  function backspace() {
